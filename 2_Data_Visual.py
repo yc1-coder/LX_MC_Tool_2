@@ -1,5 +1,6 @@
 import pandas as pd
 import dash
+import hashlib  #颜色库
 from dash import dcc, html
 from dash.dependencies import Input, Output
 import plotly.graph_objects as go
@@ -65,6 +66,63 @@ data_dict = create_data_dict(df_eff)
 app = dash.Dash(__name__)
 
 
+def get_color_for_name(name):
+    """
+    根据名称生成固定颜色
+    :param name: 数据组合名称 (e.g., "Config_SerialNumber_TestCase")
+    :return: 颜色十六进制值
+    """
+    # 预定义颜色列表
+    color_palette = [
+        '#1f77b4',  # 蓝色
+        '#ff7f0e',  # 橙色
+        '#2ca02c',  # 绿色
+        '#d62728',  # 红色
+        '#9467bd',  # 紫色
+        '#8c564b',  # 棕色
+        '#e377c2',  # 粉色
+        '#7f7f7f',  # 灰色
+        '#bcbd22',  # 黄绿色
+        '#17becf',  # 青色
+        '#aec7e8',  # 浅蓝色
+        '#ffbb78',  # 浅橙色
+        '#98df8a',  # 浅绿色
+        '#ff9896',  # 浅红色
+        '#c5b0d5',  # 浅紫色
+        '#c49c94',  # 浅棕色
+        '#f7b6d3',  # 浅粉色
+        '#dbdb8d',  # 浅黄绿色
+        '#9edae5',  # 浅青色
+        '#ad494a',  # 深红色
+        '#8c6d31',  # 深棕色
+        '#e7ba52',  # 金黄色
+        '#843c39',  # 深红棕色
+        '#393b79',  # 深蓝色
+        '#5254a3',  # 中蓝色
+        '#6b6ecf',  # 中紫色
+        '#9c9ede',  # 浅蓝紫色
+        '#637939',  # 深绿色
+        '#8ca252',  # 中绿色
+        '#b5cf6b',  # 浅绿色
+        '#bd9e39',  # 橄榄色
+        '#e7ba52',  # 金色
+        '#e7cb94',  # 浅金色
+        '#843c39',  # 深红褐色
+        '#ad494a',  # 中红褐色
+        '#d6616b',  # 中粉红色
+        '#e7969c',  # 浅粉红色
+        '#7b4173',  # 深紫红色
+        '#a55194',  # 中紫红色
+        '#ce6dbd',  # 浅紫红色
+        '#de9ed6',  # 淡紫红色
+    ]
+
+    # 使用哈希值作为索引，确保相同名称总是得到相同颜色
+    hash_object = hashlib.md5(name.encode())
+    hash_hex = hash_object.hexdigest()
+    index = int(hash_hex, 16) % len(color_palette)
+
+    return color_palette[index]
 # 创建图表函数
 def create_figure(df, x_data, title, y_label, visible_traces=None):
     fig = go.Figure()
@@ -72,7 +130,6 @@ def create_figure(df, x_data, title, y_label, visible_traces=None):
     if df is None or len(df) == 0:
         print(f"Warning: Empty dataframe for {title}")
         return fig
-
     for i in range(len(df)):
         # 检查是否为标准差行
         if title == 'Eff_Data':
@@ -80,29 +137,25 @@ def create_figure(df, x_data, title, y_label, visible_traces=None):
             col2_value = str(df.iloc[i, 2])
             if '_STD' in col1_value or '_STD' in col2_value:
                 continue
-
         name = f"{df.iloc[i, 0]}_{df.iloc[i, 1]}_{df.iloc[i, 2]}"
         name_1 = f"{df.iloc[i, 1]}"
         y_data = df.iloc[i, 3:].tolist()
-
+        # 获取固定颜色
+        color = get_color_for_name(name)
         fig.add_trace(go.Scatter(
             x=x_data,
             y=y_data,
             mode='lines',
             name=name_1,
-
             hovertemplate=f'config: {df.iloc[i, 0]}<br>sn: {df.iloc[i, 1]}<br>test case: {df.iloc[i, 2]}<br>band: %{{x}}<br>value: %{{y}}<extra></extra>',
-
-            line=dict(width=1),
+            line=dict(width=1,color=color),
             visible=True if visible_traces is None or name in visible_traces else False
         ))
-
     fig.update_layout(
         title=title,
         showlegend=True,
         plot_bgcolor='white',  # 图表绘图区域背景颜色
         # paper_bgcolor='white',  # 整个图表画布背景色
-
         legend=dict(
             orientation="h",  # 水平排列
             yanchor="bottom",  # 锚定在底部
@@ -182,7 +235,11 @@ app.layout = html.Div([
                         dcc.Input(id='s1p-y-max', type='number', placeholder='Max',
                                   style={'width': '45%'})
                     ], style={'display': 'flex', 'marginBottom': '10px'}),
-                ]),
+                    html.Div([
+                        dcc.Input(id='s1p-y-dtick', type='number', placeholder='Tick Interval',
+                                  style={'width': '100%'})
+                    ], style={'marginBottom': '10px'})
+                ], style={'display': 'flex', 'flexDirection': 'column'}),
                 html.Div([
                     html.Label("Eff_Y-axis:", style={'fontWeight': 'bold'}),
                     html.Div([
@@ -191,7 +248,11 @@ app.layout = html.Div([
                         dcc.Input(id='eff-y-max', type='number', placeholder='Max',
                                   style={'width': '45%'})
                     ], style={'display': 'flex', 'marginBottom': '10px'}),
-                ]),
+                    html.Div([
+                        dcc.Input(id='eff-y-dtick', type='number', placeholder='Tick Interval',
+                                  style={'width': '100%'})
+                    ], style={'marginBottom': '10px'})
+                ], style={'display': 'flex', 'flexDirection': 'column'}),
                 html.Div([
                     html.Label("Std_Y-axis:", style={'fontWeight': 'bold'}),
                     html.Div([
@@ -200,7 +261,11 @@ app.layout = html.Div([
                         dcc.Input(id='std-y-max', type='number', placeholder='Max',
                                   style={'width': '45%'})
                     ], style={'display': 'flex', 'marginBottom': '10px'}),
-                ]),
+                    html.Div([
+                        dcc.Input(id='std-y-dtick', type='number', placeholder='Tick Interval',
+                                  style={'width': '100%'})
+                    ], style={'marginBottom': '10px'})
+                ], style={'display': 'flex', 'flexDirection': 'column'}),
                 html.Div([
                     html.Label("Com_Y-axis:", style={'fontWeight': 'bold'}),
                     html.Div([
@@ -209,7 +274,11 @@ app.layout = html.Div([
                         dcc.Input(id='comp-y-max', type='number', placeholder='Max',
                                   style={'width': '45%'})
                     ], style={'display': 'flex', 'marginBottom': '10px'}),
-                ]),
+                    html.Div([
+                        dcc.Input(id='comp-y-dtick', type='number', placeholder='Tick Interval',
+                                  style={'width': '100%'})
+                    ], style={'marginBottom': '10px'})
+                ], style={'display': 'flex', 'flexDirection': 'column'}),
             ], style={'marginBottom': '20px'}),
 
             # 背景范围设置
@@ -271,7 +340,19 @@ app.layout = html.Div([
             # 第一行图表
             html.Div([
                 html.Div([
-                    dcc.Graph(id='s1p-graph', style={'height': '500px'})
+                    dcc.Graph(id='s1p-graph', style={'height': '500px'},
+                    #清晰度调整
+                    # config={
+                    #                 'modeBarButtonsToAdd': ['toImage'],
+                    #                 'toImageButtonOptions': {
+                    #                     'format': 'png',  # 输出格式: png, svg, jpeg, webp
+                    #                     'filename': 'S1P_Data_Chart',  # 文件名
+                    #                     'height': 400,   # 图像高度
+                    #                     'width': 600,    # 图像宽度
+                    #                     'scale': 4        # 缩放倍数，提高清晰度
+                    #                 }
+                    #             }
+                              )
                 ], style={'width': '50%', 'display': 'inline-block'}),
                 html.Div([
                     dcc.Graph(id='eff-graph', style={'height': '500px'})
@@ -369,13 +450,19 @@ def update_testcase_dropdown(selected_configs, selected_serials):
      Input('std-y-min', 'value'),
      Input('std-y-max', 'value'),
      Input('comp-y-min', 'value'),
-     Input('comp-y-max', 'value')],
+     Input('comp-y-max', 'value'),
+     Input('s1p-y-dtick', 'value'),
+     Input('eff-y-dtick', 'value'),
+     Input('std-y-dtick', 'value'),
+     Input('comp-y-dtick', 'value')
+    ],
     prevent_initial_call=True  # 改为True
 )
 def update_graphs(selected_configs, selected_serials, selected_testcases, x_min, x_max,
                   bg_min, bg_max, bg2_min, bg2_max, bg3_min, bg3_max,
                   eff_y_min, eff_y_max, s1p_y_min, s1p_y_max,
-                  std_y_min, std_y_max, comp_y_min, comp_y_max):
+                  std_y_min, std_y_max, comp_y_min, comp_y_max,
+                  s1p_y_dtick, eff_y_dtick, std_y_dtick, comp_y_dtick):
     try:
         # 验证输入值的有效性
         def validate_numeric_input(value):
@@ -404,6 +491,10 @@ def update_graphs(selected_configs, selected_serials, selected_testcases, x_min,
         std_y_max = validate_numeric_input(std_y_max)
         comp_y_min = validate_numeric_input(comp_y_min)
         comp_y_max = validate_numeric_input(comp_y_max)
+        s1p_y_dtick = validate_numeric_input(s1p_y_dtick)
+        eff_y_dtick = validate_numeric_input(eff_y_dtick)
+        std_y_dtick = validate_numeric_input(std_y_dtick)
+        comp_y_dtick = validate_numeric_input(comp_y_dtick)
 
         # 创建mask
         mask = (
@@ -478,38 +569,62 @@ def update_graphs(selected_configs, selected_serials, selected_testcases, x_min,
                     line_width=0
                 )
 
-        # 应用Y轴范围
+        # 应用Y轴范围和刻度间隔
         if eff_y_min is not None and eff_y_max is not None:
             if eff_y_min < eff_y_max:
                 eff_fig.update_yaxes(range=[eff_y_min, eff_y_max])
+                if eff_y_dtick is not None and eff_y_dtick > 0:
+                    eff_fig.update_yaxes(dtick=eff_y_dtick)
         elif eff_y_min is not None:
             eff_fig.update_yaxes(range=[eff_y_min, max(df_eff.iloc[:, 3:].max().max(), eff_y_min + 1)])
+            if eff_y_dtick is not None and eff_y_dtick > 0:
+                eff_fig.update_yaxes(dtick=eff_y_dtick)
         elif eff_y_max is not None:
             eff_fig.update_yaxes(range=[min(df_eff.iloc[:, 3:].min().min(), eff_y_max - 1), eff_y_max])
+            if eff_y_dtick is not None and eff_y_dtick > 0:
+                eff_fig.update_yaxes(dtick=eff_y_dtick)
 
         if s1p_y_min is not None and s1p_y_max is not None:
             if s1p_y_min < s1p_y_max:
                 s1p_fig.update_yaxes(range=[s1p_y_min, s1p_y_max])
+                if s1p_y_dtick is not None and s1p_y_dtick > 0:
+                    s1p_fig.update_yaxes(dtick=s1p_y_dtick)
         elif s1p_y_min is not None:
             s1p_fig.update_yaxes(range=[s1p_y_min, max(df_s1p.iloc[:, 3:].max().max(), s1p_y_min + 1)])
+            if s1p_y_dtick is not None and s1p_y_dtick > 0:
+                s1p_fig.update_yaxes(dtick=s1p_y_dtick)
         elif s1p_y_max is not None:
             s1p_fig.update_yaxes(range=[min(df_s1p.iloc[:, 3:].min().min(), s1p_y_max - 1), s1p_y_max])
+            if s1p_y_dtick is not None and s1p_y_dtick > 0:
+                s1p_fig.update_yaxes(dtick=s1p_y_dtick)
 
         if std_y_min is not None and std_y_max is not None:
             if std_y_min < std_y_max:
                 df_eff_fig.update_yaxes(range=[std_y_min, std_y_max])
+                if std_y_dtick is not None and std_y_dtick > 0:
+                    df_eff_fig.update_yaxes(dtick=std_y_dtick)
         elif std_y_min is not None:
             df_eff_fig.update_yaxes(range=[std_y_min, max(df_std.iloc[:, 3:].max().max(), std_y_min + 1)])
+            if std_y_dtick is not None and std_y_dtick > 0:
+                df_eff_fig.update_yaxes(dtick=std_y_dtick)
         elif std_y_max is not None:
             df_eff_fig.update_yaxes(range=[min(df_std.iloc[:, 3:].min().min(), std_y_max - 1), std_y_max])
+            if std_y_dtick is not None and std_y_dtick > 0:
+                df_eff_fig.update_yaxes(dtick=std_y_dtick)
 
         if comp_y_min is not None and comp_y_max is not None:
             if comp_y_min < comp_y_max:
                 new_fig.update_yaxes(range=[comp_y_min, comp_y_max])
+                if comp_y_dtick is not None and comp_y_dtick > 0:
+                    new_fig.update_yaxes(dtick=comp_y_dtick)
         elif comp_y_min is not None:
             new_fig.update_yaxes(range=[comp_y_min, max(df_comp.iloc[:, 3:].max().max(), comp_y_min + 1)])
+            if comp_y_dtick is not None and comp_y_dtick > 0:
+                new_fig.update_yaxes(dtick=comp_y_dtick)
         elif comp_y_max is not None:
             new_fig.update_yaxes(range=[min(df_comp.iloc[:, 3:].min().min(), comp_y_max - 1), comp_y_max])
+            if comp_y_dtick is not None and comp_y_dtick > 0:
+                new_fig.update_yaxes(dtick=comp_y_dtick)
 
         return s1p_fig, eff_fig, df_eff_fig, new_fig
 
